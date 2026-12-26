@@ -1,5 +1,5 @@
 /* StayDine C backend - POSIX sockets + SQLite + OpenSSL.
-   Demo/college-project server. For production, add TLS, rate limiting and stronger session handling. */
+   Demo/college-project server.For production, add TLS, rate limiting and stronger session handling. */
 #define _POSIX_C_SOURCE 200809L
 #include <arpa/inet.h>
 #include <ctype.h>
