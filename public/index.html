@@ -1155,10 +1155,7 @@
       zone: 'Window', slot: '7:00 PM', selectedTable: null,
       coupon: null, toasts: [], toastHover: false, lastDeleted: null,
       tools: new Set(),
-      cart: [
-        { uid: 'c-init-1', type: 'stay', name: 'Grand Aurelia — Oceanfront Balcony Suite', meta: 'Mangaluru · 2 night(s)', price: 4899, qty: 2 },
-        { uid: 'c-init-2', type: 'food', name: 'Mangalorean Ghee Roast', meta: 'Non-Veg · Spicy', price: 380, qty: 1 },
-      ],
+      cart: [],
     };
 
     function markTool(id) { if (!state.tools.has(id)) { state.tools.add(id); renderTour(); } }
