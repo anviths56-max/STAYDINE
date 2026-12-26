@@ -1158,6 +1158,35 @@
       cart: [],
     };
 
+    function accountStorageKey(email) { return 'staydine_data_' + String(email || '').trim().toLowerCase(); }
+    function saveAccountData() {
+      const email = localStorage.getItem('staydine_email');
+      if (!email) return;
+      const data = {
+        cart: state.cart, coupon: state.coupon, search: state.search, city: state.city,
+        maxPrice: state.maxPrice, guests: state.guests, nights: state.nights,
+        zone: state.zone, slot: state.slot,
+        checkIn: document.getElementById('checkInInput')?.value || '',
+        checkOut: document.getElementById('checkOutInput')?.value || ''
+      };
+      try { localStorage.setItem(accountStorageKey(email), JSON.stringify(data)); }
+      catch (e) { console.warn('StayDine could not save account data', e); }
+    }
+    function loadAccountData(email) {
+      let data;
+      try { data = JSON.parse(localStorage.getItem(accountStorageKey(email)) || 'null'); }
+      catch (e) { data = null; }
+      if (!data || typeof data !== 'object') return;
+      state.cart = Array.isArray(data.cart) ? data.cart : [];
+      state.coupon = data.coupon || null;
+      ['search','city','zone','slot'].forEach(k => { if (typeof data[k] === 'string') state[k] = data[k]; });
+      ['maxPrice','guests','nights'].forEach(k => { if (Number.isFinite(data[k])) state[k] = data[k]; });
+      const ci = document.getElementById('checkInInput'), co = document.getElementById('checkOutInput');
+      if (ci && data.checkIn) ci.value = data.checkIn;
+      if (co && data.checkOut) co.value = data.checkOut;
+      syncCart();
+      pushToast('Your plans are back', 'Saved cart and booking preferences restored.');
+    }
     function markTool(id) { if (!state.tools.has(id)) { state.tools.add(id); renderTour(); } }
 
     /* Safe photo error fallback (swaps to DIFFERENT real photograph, never flat SVG) */
@@ -1560,6 +1589,7 @@
         window.addEventListener('pointermove', e => { if (!on) return; dx = Math.min(0, Math.max(-96, e.clientX - sx)); fg.style.transform = `translateX(${dx}px)`; });
         window.addEventListener('pointerup', () => { if (!on) return; on = false; fg.classList.remove('is-dragging'); if (dx < -55) { markTool(8); removeCartItem(uid); } else fg.style.transform = 'translateX(0)'; });
       });
+      saveAccountData();
     }
     function changeQty(uid, delta) { const it = state.cart.find(c => c.uid === uid); if (!it) return; it.qty += delta; if (it.qty <= 0) removeCartItem(uid); else syncCart(); }
     function removeCartItem(uid) {
@@ -1599,6 +1629,7 @@
     function accountAction() {
       if (localStorage.getItem('staydine_email')) {
         if (confirm('Logged in as ' + localStorage.getItem('staydine_email') + '. Log out?')) {
+          saveAccountData();
           localStorage.removeItem('staydine_email');
           document.getElementById('accountBtn').textContent = 'Login';
           pushToast('Logged out', 'Your local session was cleared.');
@@ -1638,6 +1669,7 @@
         if (!response.ok) throw new Error(data.error || 'Unable to complete request.');
         if (accountMode === 'login') {
           localStorage.setItem('staydine_email', email);
+          loadAccountData(email);
           document.getElementById('accountBtn').textContent = 'Account';
           closeAccount();
           pushToast('Welcome back', data.name || email);
@@ -1720,6 +1752,8 @@
       heroTableImg.src = MEDIA_CATALOG.zones.rooftop;
       heroTableImg.onerror = () => imgFallback(heroTableImg, 'hotel');
 
+      const savedEmail = localStorage.getItem('staydine_email');
+      if (savedEmail) loadAccountData(savedEmail);
       renderHeroFeatured();
       renderCarousel();
       updateCityPill();
