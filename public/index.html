@@ -628,6 +628,7 @@
       </nav>
       <div style="display:flex;align-items:center;gap:8px;">
         <span id="sunsetPill" class="sunset-pill">☀ Morning Alabaster</span>
+        <button class="btn btn-ghost" style="min-height:36px;padding:0 12px;font-size:11px;border-radius:99px;" onclick="openTour()">20 UI Tools</button>
         <button class="btn btn-ghost" style="min-height:36px;padding:0 12px;font-size:11px;border-radius:99px;" onclick="accountAction()" id="accountBtn">Login</button>
         <button class="cart-pill" onclick="openCart()">
           <span>Cart</span>
@@ -699,6 +700,7 @@
               <span class="stat-pill">6 Coastal Resorts</span>
               <span class="stat-pill">12 Gourmet Dishes</span>
               <span class="stat-pill">12% GST Auto-Calc</span>
+              <span class="stat-pill" id="heroToolPill">Live 0/20 UI Tools</span>
             </div>
           </div>
 
@@ -915,6 +917,12 @@
     </div>
   </footer>
 
+  <!-- Floating 20 UI Tools pill -->
+  <button class="tour-fab liquid-glass" onclick="openTour()">
+    <span>20 UI Tools</span>
+    <span id="tourFabCount" class="tour-fab-count">0/20</span>
+  </button>
+
   <!-- ROOM PICKER MODAL (Tool #12) -->
   <div id="hotelModalBackdrop" class="backdrop" onclick="if(event.target===this) closeHotelModal()">
     <div id="hotelModalBox" class="modal-box"></div>
@@ -964,6 +972,23 @@
       </div>
     </div>
   </div>
+
+  <!-- 20 UI TOOLS TOUR DRAWER -->
+  <div id="tourBackdrop" class="backdrop" onclick="if(event.target===this) closeTour()"></div>
+  <aside id="tourDrawer" class="drawer drawer-left">
+    <div style="padding:18px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;">
+      <div>
+        <h2 class="font-display" style="font-size:22px;">20 UI/UX Tools Lab</h2>
+        <p class="muted" style="font-size:11px;">Click any tool to jump & highlight</p>
+      </div>
+      <button class="circle-btn" style="width:36px;height:36px;" onclick="closeTour()">✕</button>
+    </div>
+    <div style="padding:12px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:10px;">
+      <span id="tourProgressText" class="font-mono" style="font-size:12px;font-weight:700;color:var(--emerald);">0 / 20 Explored</span>
+      <button class="btn btn-amber" style="min-height:32px;padding:0 12px;font-size:11px;" onclick="verifyAllTools()">Check All</button>
+    </div>
+    <div id="tourList" style="flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:8px;"></div>
+  </aside>
 
   <!-- =========================================================================
        JAVASCRIPT: CENTRAL MEDIA_CATALOG, REAL PHOTOS & ALL 20 UI TOOLS
@@ -1111,6 +1136,28 @@
       ],
     };
 
+    /* 5. EXACT 20 UI/UX TOOLS LIST */
+    const UI_TOOLS = [
+      { id: 1, name: 'Liquid Glass' }, { id: 2, name: 'Reveal with Mask' }, { id: 3, name: 'Pulse to Confirm Success' },
+      { id: 4, name: 'Number Odometer' }, { id: 5, name: 'Drag Lift' }, { id: 6, name: 'Checkmark Draw' },
+      { id: 7, name: '3D Book Flip' }, { id: 8, name: 'Swipe Actions' }, { id: 9, name: 'Rubberband Carousel' },
+      { id: 10, name: 'Carousel Depth' }, { id: 11, name: 'Crossfade Icons with Blur' }, { id: 12, name: 'Expand Same Element' },
+      { id: 13, name: 'Stage the Focus' }, { id: 14, name: 'Delete Collapse' }, { id: 15, name: 'Featured Resort Focus' },
+      { id: 16, name: 'Toast Stack' }, { id: 17, name: 'Sunset Scroll' }, { id: 18, name: "Fitts' Law" },
+      { id: 19, name: "Hick's Law" }, { id: 20, name: 'Doherty Threshold' },
+    ];
+
+    /* 6. STATE */
+    const state = {
+      search: '', city: 'All', maxPrice: 7000, guests: 2, nights: 2,
+      heroFeatIdx: 0,
+      activeSlide: 0, spread: 0,
+      zone: 'Window', slot: '7:00 PM', selectedTable: null,
+      coupon: null, toasts: [], toastHover: false, lastDeleted: null,
+      tools: new Set(),
+      cart: [],
+    };
+
     function accountStorageKey(email) { return 'staydine_data_' + String(email || '').trim().toLowerCase(); }
     function saveAccountData() {
       const email = localStorage.getItem('staydine_email');
@@ -1140,7 +1187,7 @@
       syncCart();
       pushToast('Your plans are back', 'Saved cart and booking preferences restored.');
     }
-    function markTool(id) { state.tools.add(id); }
+    function markTool(id) { if (!state.tools.has(id)) { state.tools.add(id); renderTour(); } }
 
     /* Safe photo error fallback (swaps to DIFFERENT real photograph, never flat SVG) */
     function imgFallback(img, kind) {
@@ -1655,7 +1702,33 @@
     let stagedEl = null;
     function stageEl(el) { clearFocus(); if (!el) return; stagedEl = el; el.classList.add('focus-staged'); document.getElementById('focusDim').classList.add('open'); el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
     function clearFocus() { document.getElementById('focusDim').classList.remove('open'); if (stagedEl) { stagedEl.classList.remove('focus-staged'); stagedEl = null; } }
-
+    function openTour() { renderTour(); document.getElementById('tourBackdrop').classList.add('open'); document.getElementById('tourDrawer').classList.add('open'); }
+    function closeTour() { document.getElementById('tourBackdrop').classList.remove('open'); document.getElementById('tourDrawer').classList.remove('open'); }
+    function renderTour() {
+      const c = state.tools.size;
+      document.getElementById('tourFabCount').textContent = `${c}/20`;
+      document.getElementById('heroToolPill').textContent = `Live ${c}/20 UI Tools`;
+      document.getElementById('tourProgressText').textContent = `${c} / 20 Explored`;
+      document.getElementById('tourList').innerHTML = UI_TOOLS.map(t => {
+        const done = state.tools.has(t.id);
+        return `<button class="surface-soft" style="padding:10px 12px;border-radius:12px;display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:700;text-align:left;" onclick="triggerTool(${t.id})"><span><span class="font-mono" style="color:var(--amber);margin-right:6px;">#${String(t.id).padStart(2,'0')}</span>${t.name}</span><span style="color:${done ? 'var(--emerald)' : 'var(--ink-muted)'};">${done ? '✓' : '○'}</span></button>`;
+      }).join('');
+    }
+    function triggerTool(id) {
+      markTool(id); closeTour();
+      if (id === 1 || id === 18 || id === 19 || id === 20) stageEl(document.getElementById('heroSearchCard'));
+      else if (id === 7) { stageEl(document.getElementById('bookShell')); flipSpread(1); }
+      else if (id === 9 || id === 10 || id === 11) { stageEl(document.getElementById('carouselVp')); stepCarousel(1); }
+      else if (id === 12) openHotelModal(HOTELS[0].id);
+      else if (id === 5) stageEl(document.getElementById('mealTray'));
+      else if (id === 3 || id === 6) { stageEl(document.getElementById('floorCard')); pickTable('W-T1'); }
+      else if (id === 4 || id === 8 || id === 14) openCart();
+      else if (id === 15) stageEl(document.getElementById('heroFeaturedCard'));
+      else if (id === 16) pushToast('Toast Stack Active', 'Hover stack to expand notifications');
+      else if (id === 17) window.scrollTo({ top: document.body.scrollHeight * 0.85, behavior: 'smooth' });
+      else stageEl(document.getElementById('heroSearchCard'));
+    }
+    function verifyAllTools() { UI_TOOLS.forEach(t => state.tools.add(t.id)); renderTour(); pushToast('20/20 Verified', 'All UI/UX tools explored!'); }
 
     /* 19. BOOTSTRAP */
     document.addEventListener('pointermove', e => {
@@ -1689,10 +1762,11 @@
       wireTrayDrop();
       renderFloor();
       syncCart();
-       handleSunset();
+      renderTour();
+      handleSunset();
 
       setInterval(() => { state.heroFeatIdx = (state.heroFeatIdx + 1) % 4; renderHeroFeatured(); }, 5000);
-      setTimeout(() => pushToast('Welcome to StayDine', 'Welcome to your coastal booking experience'), 500);
+      setTimeout(() => pushToast('Welcome to StayDine', 'Real coastal photography & all 20 UI Tools active'), 500);
     });
   </script>
 
