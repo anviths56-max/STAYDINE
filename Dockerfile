@@ -1,4 +1,3 @@
-
 FROM gcc:12-bookworm
 
 RUN apt-get update && apt-get install -y \
@@ -10,7 +9,8 @@ WORKDIR /app
 
 COPY . .
 
-RUN make
+# The repository contains an old compiled binary. Always rebuild from current C source.
+RUN rm -f staydine_server && make
 
 EXPOSE 8080
 
