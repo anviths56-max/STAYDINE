@@ -74,7 +74,10 @@ static void handle_api(int fd,const char *method,const char *path,const char *bo
     if(strcmp(hash,stored)){json(fd,401,"{\"error\":\"Invalid email or password\"}");return;}char out[512];snprintf(out,sizeof(out),"{\"ok\":true,\"name\":\"%s\",\"email\":\"%s\"}",name,email);json(fd,200,out);return;
   }
   if(!strcmp(path,"/api/bookings")&&!strcmp(method,"POST")){
-    char user[180]="",ref[64],out[256],total[64];get_string(body,"userEmail",user,sizeof(user));make_ref(ref,sizeof(ref));snprintf(total,sizeof(total),"%.2f",get_number(body,"grandTotal"));
+    char user[180]="",ref[64],out[256],total[64];get_string(body,"userEmail",user,sizeof(user));
+    double grand=get_number(body,"grandTotal");
+    if(!strstr(body,"\"items\":[")||grand<=0||grand>1000000){json(fd,400,"{\"error\":\"A valid non-empty cart and total are required\"}");return;}
+    make_ref(ref,sizeof(ref));snprintf(total,sizeof(total),"%.2f",grand);
     const char *v[]={ref,user,body,total};PGresult *r=PQexecParams(db,"INSERT INTO public.bookings(reference,user_email,booking_json,total) VALUES($1,$2,$3,$4)",4,NULL,v,NULL,NULL,0);
     if(!db_ok(r)){PQclear(r);json(fd,400,"{\"error\":\"Could not save booking\"}");return;}PQclear(r);snprintf(out,sizeof(out),"{\"ok\":true,\"reference\":\"%s\"}",ref);json(fd,201,out);return;
   }
