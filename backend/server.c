@@ -84,8 +84,11 @@ static void handle_api(int fd,const char *method,const char *path,const char *bo
   if(!strcmp(path,"/api/tables")&&!strcmp(method,"POST")){
     char zone[80],label[80],slot[80],out[400],guests[16];if(!get_string(body,"zone",zone,sizeof(zone))||!get_string(body,"tableLabel",label,sizeof(label))||!get_string(body,"slot",slot,sizeof(slot))){json(fd,400,"{\"error\":\"zone, tableLabel and slot are required\"}");return;}
     snprintf(guests,sizeof(guests),"%d",(int)get_number(body,"guestCount"));if(atoi(guests)<1)strcpy(guests,"2");const char *v[]={zone,label,slot,guests};
-    PGresult *r=PQexecParams(db,"INSERT INTO public.table_reservations(zone,table_label,slot,guest_count) VALUES($1,$2,$3,$4)",4,NULL,v,NULL,NULL,0);
-    if(!db_ok(r)){PQclear(r);json(fd,400,"{\"error\":\"Could not save table reservation\"}");return;}PQclear(r);char ez[100],el[100],es[100];json_escape(zone,ez,sizeof(ez));json_escape(label,el,sizeof(el));json_escape(slot,es,sizeof(es));snprintf(out,sizeof(out),"{\"ok\":true,\"message\":\"Table reservation saved\",\"zone\":\"%s\",\"tableLabel\":\"%s\",\"slot\":\"%s\"}",ez,el,es);json(fd,201,out);return;
+    const char *tv[]={zone,label,slot,guests,"pending"};
+    PGresult *r=PQexecParams(db,"INSERT INTO public.table_reservations(zone,table_label,slot,guest_count,status) VALUES($1,$2,$3,$4,$5) ON CONFLICT (zone,table_label,slot) DO NOTHING RETURNING id",5,NULL,tv,NULL,NULL,0);
+    if(!db_ok(r)){if(r)PQclear(r);json(fd,500,"{\"error\":\"Could not save table reservation\"}");return;}
+    if(PQntuples(r)==0){PQclear(r);json(fd,409,"{\"error\":\"That table is no longer available for this time. Please choose another table or time.\"}");return;}
+    PQclear(r);char ez[100],el[100],es[100];json_escape(zone,ez,sizeof(ez));json_escape(label,el,sizeof(el));json_escape(slot,es,sizeof(es));snprintf(out,sizeof(out),"{\"ok\":true,\"message\":\"Table reservation saved\",\"zone\":\"%s\",\"tableLabel\":\"%s\",\"slot\":\"%s\"}",ez,el,es);json(fd,201,out);return;
   }
   json(fd,404,"{\"error\":\"API endpoint not found\"}");
 }
