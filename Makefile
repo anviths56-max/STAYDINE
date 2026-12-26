@@ -1,6 +1,6 @@
 CC=gcc
 CFLAGS=-Wall -Wextra -O2
-LIBS=-lsqlite3 -lcrypto
+LIBS=-lpq -lcrypto
 
 all: staydine_server
 
@@ -11,4 +11,4 @@ run: staydine_server
 	./staydine_server
 
 clean:
-	rm -f staydine_server staydine.db
+	rm -f staydine_server
