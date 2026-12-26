@@ -92,11 +92,43 @@ static void handle_api(int fd,const char *method,const char *path,const char *bo
   json(fd,404,"{\"error\":\"API endpoint not found\"}");
 }
 static void serve_client(int fd){
-  char *buf=calloc(1,BUF_SIZE);if(!buf){close(fd);return;}int got=recv(fd,buf,BUF_SIZE-1,0);if(got<=0){free(buf);close(fd);return;}
-  char method[8],path[512];sscanf(buf,"%7s %511s",method,path);char *body=strstr(buf,"\r\n\r\n");body=body?body+4:"";
-  if(!strncmp(path,"/api/",5))handle_api(fd,method,path,body);
-  else if(!strcmp(method,"GET")&&(!strcmp(path,"/")||!strcmp(path,"/index.html"))){FILE *f=fopen("public/index.html","rb");if(!f)respond(fd,404,"text/plain","index.html not found");else{fseek(f,0,SEEK_END);long sz=ftell(f);rewind(f);char *html=malloc((size_t)sz+1);fread(html,1,(size_t)sz,f);html[sz]=0;respond(fd,200,"text/html",html);free(html);fclose(f);}}
-  else respond(fd,404,"text/plain","Not found");free(buf);close(fd);
+  char *buf=calloc(1,BUF_SIZE);
+  if(!buf){close(fd);return;}
+  size_t used=0;
+  char *header_end=NULL;
+  while(used<BUF_SIZE-1 && !header_end){
+    ssize_t n=recv(fd,buf+used,BUF_SIZE-1-used,0);
+    if(n<=0){free(buf);close(fd);return;}
+    used+=(size_t)n;buf[used]=0;
+    header_end=strstr(buf,"\r\n\r\n");
+  }
+  if(!header_end){respond(fd,400,"application/json","{\"error\":\"Invalid request headers\"}");free(buf);close(fd);return;}
+  size_t header_len=(size_t)(header_end-buf)+4,content_len=0;
+  char *cl=strstr(buf,"Content-Length:");
+  if(cl && cl<header_end) content_len=(size_t)strtoul(cl+15,NULL,10);
+  if(content_len>BUF_SIZE-header_len-1){respond(fd,413,"application/json","{\"error\":\"Request body too large\"}");free(buf);close(fd);return;}
+  while(used<header_len+content_len && used<BUF_SIZE-1){
+    ssize_t n=recv(fd,buf+used,BUF_SIZE-1-used,0);
+    if(n<=0)break;
+    used+=(size_t)n;
+  }
+  if(used<header_len+content_len){respond(fd,400,"application/json","{\"error\":\"Incomplete request body\"}");free(buf);close(fd);return;}
+  buf[header_len+content_len]=0;
+  char method[8]="",path[512]="";
+  sscanf(buf,"%7s %511s",method,path);
+  char *body=buf+header_len;
+  if(!strncmp(path,"/api/",5)) handle_api(fd,method,path,body);
+  else if(!strcmp(method,"GET")&&(!strcmp(path,"/")||!strcmp(path,"/index.html"))){
+    FILE *f=fopen("public/index.html","rb");
+    if(!f)respond(fd,404,"text/plain","index.html not found");
+    else{
+      fseek(f,0,SEEK_END);long sz=ftell(f);rewind(f);
+      char *html=malloc((size_t)sz+1);
+      if(html){fread(html,1,(size_t)sz,f);html[sz]=0;respond(fd,200,"text/html",html);free(html);}
+      fclose(f);
+    }
+  } else respond(fd,404,"text/plain","Not found");
+  free(buf);close(fd);
 }
 int main(void){
   signal(SIGPIPE,SIG_IGN);srand((unsigned)time(NULL));const char *ep=getenv("PORT");int port=ep?atoi(ep):DEFAULT_PORT;
