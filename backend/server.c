@@ -78,11 +78,7 @@ static void handle_api(int fd,const char *method,const char *path,const char *bo
     if(!db_ok(r)){PQclear(r);json(fd,400,"{\"error\":\"Could not save booking\"}");return;}PQclear(r);snprintf(out,sizeof(out),"{\"ok\":true,\"reference\":\"%s\"}",ref);json(fd,201,out);return;
   }
   if(!strcmp(path,"/api/bookings")&&!strcmp(method,"GET")){
-    PGresult *r=PQexec(db,"SELECT reference,COALESCE(user_email,''),total::text,created_at::text FROM public.bookings ORDER BY id DESC LIMIT 100");
-    if(!db_ok(r)){if(r)PQclear(r);json(fd,500,"{\"error\":\"Could not retrieve bookings\"}");return;}
-    char out[32768]="{\"bookings\":[",row[2048],a[256],b[512],c[128],d[256];int first=1;
-    for(int i=0;i<PQntuples(r);i++){json_escape(PQgetvalue(r,i,0),a,sizeof(a));json_escape(PQgetvalue(r,i,1),b,sizeof(b));json_escape(PQgetvalue(r,i,2),c,sizeof(c));json_escape(PQgetvalue(r,i,3),d,sizeof(d));snprintf(row,sizeof(row),"%s{\"reference\":\"%s\",\"email\":\"%s\",\"total\":%s,\"createdAt\":\"%s\"}",first?"":",",a,b,c,d);if(strlen(out)+strlen(row)+4<sizeof(out))strcat(out,row);first=0;}
-    PQclear(r);strcat(out,"]}");json(fd,200,out);return;
+    json(fd,401,"{\"error\":\"Authentication required\"}");return;
   }
   if(!strcmp(path,"/api/tables")&&!strcmp(method,"POST")){
     char zone[80],label[80],slot[80],out[400],guests[16];if(!get_string(body,"zone",zone,sizeof(zone))||!get_string(body,"tableLabel",label,sizeof(label))||!get_string(body,"slot",slot,sizeof(slot))){json(fd,400,"{\"error\":\"zone, tableLabel and slot are required\"}");return;}
