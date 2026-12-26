@@ -1552,10 +1552,10 @@
       const mode = prompt('Type LOGIN or REGISTER'); if (!mode) return;
       const email = prompt('Email address'); if (!email) return;
       const password = prompt('Password (minimum 6 characters)'); if (!password) return;
-      let payload = {email,password}, endpoint='/api/login';
-      if(mode.trim().toUpperCase()==='REGISTER') { const name=prompt('Your name'); if(!name)return; payload.name=name; endpoint='/api/register'; }
+      let payload = {email,password}, endpoint='https://staydine-backend.onrender.com/api/login';
+      if(mode.trim().toUpperCase()==='REGISTER') { const name=prompt('Your name'); if(!name)return; payload.name=name; endpoint='https://staydine-backend.onrender.com/api/register'; }
       try { const r=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)}); const data=await r.json(); if(!r.ok)throw new Error(data.error||'Request failed');
-        if(endpoint==='/api/login'){localStorage.setItem('staydine_email',email);document.getElementById('accountBtn').textContent='Account';pushToast('Welcome back',data.name||email);} else pushToast('Account created','Now choose Login to sign in.');
+        if(endpoint==='https://staydine-backend.onrender.com/api/login'){localStorage.setItem('staydine_email',email);document.getElementById('accountBtn').textContent='Account';pushToast('Welcome back',data.name||email);} else pushToast('Account created','Now choose Login to sign in.');
       } catch(e){pushToast('Account error',e.message);}
     }
 
