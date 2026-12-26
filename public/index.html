@@ -701,7 +701,7 @@
               <span class="stat-pill">6 Coastal Resorts</span>
               <span class="stat-pill">12 Gourmet Dishes</span>
               <span class="stat-pill">Clear bill breakdown</span>
-              <span class="stat-pill" id="heroToolPill">Live 0/20 UI Tools</span>
+              <span class="stat-pill" id="heroToolPill">Secure account sign-in</span>
             </div>
           </div>
 
@@ -1741,7 +1741,6 @@
     function renderTour() {
       const c = state.tools.size;
       document.getElementById('tourFabCount').textContent = `${c}/20`;
-      document.getElementById('heroToolPill').textContent = `Live ${c}/20 UI Tools`;
       document.getElementById('tourProgressText').textContent = `${c} / 20 Explored`;
       document.getElementById('tourList').innerHTML = UI_TOOLS.map(t => {
         const done = state.tools.has(t.id);
