@@ -10,6 +10,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <sys/socket.h>
 #include <time.h>
 #include <unistd.h>
@@ -104,8 +105,15 @@ static void serve_client(int fd){
   }
   if(!header_end){respond(fd,400,"application/json","{\"error\":\"Invalid request headers\"}");free(buf);close(fd);return;}
   size_t header_len=(size_t)(header_end-buf)+4,content_len=0;
-  char *cl=strstr(buf,"Content-Length:");
-  if(cl && cl<header_end) content_len=(size_t)strtoul(cl+15,NULL,10);
+  for(char *line=buf; line<header_end; ){
+    char *next=strstr(line,"\r\n");
+    if(!next || next>header_end) break;
+    if((size_t)(next-line)>=15 && strncasecmp(line,"Content-Length:",15)==0){
+      content_len=(size_t)strtoul(line+15,NULL,10);
+      break;
+    }
+    line=next+2;
+  }
   if(content_len>BUF_SIZE-header_len-1){respond(fd,413,"application/json","{\"error\":\"Request body too large\"}");free(buf);close(fd);return;}
   while(used<header_len+content_len && used<BUF_SIZE-1){
     ssize_t n=recv(fd,buf+used,BUF_SIZE-1-used,0);
