@@ -16,7 +16,7 @@
 #include <time.h>
 #include <unistd.h>
 
-#define PORT 8080
+#define DEFAULT_PORT 8080
 #define BUF_SIZE 65536
 static sqlite3 *db;
 
@@ -94,4 +94,62 @@ static void serve_client(int fd){
   else respond(fd,404,"text/plain","Not found");
   free(buf);close(fd);
 }
-int main(void){signal(SIGPIPE,SIG_IGN);srand((unsigned)time(NULL));db_init();int s=socket(AF_INET,SOCK_STREAM,0);if(s<0){perror("socket");return 1;}int yes=1;setsockopt(s,SOL_SOCKET,SO_REUSEADDR,&yes,sizeof(yes));struct sockaddr_in a={0};a.sin_family=AF_INET;a.sin_addr.s_addr=INADDR_ANY;a.sin_port=htons(PORT);if(bind(s,(struct sockaddr*)&a,sizeof(a))<0||listen(s,20)<0){perror("bind/listen");return 1;}printf("StayDine C server running at http://localhost:%d\n",PORT);while(1){int c=accept(s,NULL,NULL);if(c>=0)serve_client(c);}sqlite3_close(db);close(s);return 0;}
+
+int main(void)
+{
+    signal(SIGPIPE, SIG_IGN);
+    srand((unsigned)time(NULL));
+
+    const char *env_port = getenv("PORT");
+    int port = env_port ? atoi(env_port) : DEFAULT_PORT;
+
+    if (port < 1 || port > 65535) {
+        fprintf(stderr, "Invalid PORT value\n");
+        return 1;
+    }
+
+    db_init();
+
+    int s = socket(AF_INET, SOCK_STREAM, 0);
+    if (s < 0) {
+        perror("socket");
+        return 1;
+    }
+
+    int yes = 1;
+    setsockopt(s, SOL_SOCKET, SO_REUSEADDR, &yes, sizeof(yes));
+
+    struct sockaddr_in a = {0};
+    a.sin_family = AF_INET;
+    a.sin_addr.s_addr = INADDR_ANY;
+    a.sin_port = htons((unsigned short)port);
+
+    if (bind(s, (struct sockaddr *)&a, sizeof(a)) < 0) {
+        perror("bind");
+        close(s);
+        return 1;
+    }
+
+    if (listen(s, 20) < 0) {
+        perror("listen");
+        close(s);
+        return 1;
+    }
+
+    printf("StayDine C server running on port %d\n", port);
+    fflush(stdout);
+
+    while (1) {
+        int c = accept(s, NULL, NULL);
+        if (c >= 0) {
+            serve_client(c);
+        } else if (errno != EINTR) {
+            perror("accept");
+        }
+    }
+
+    sqlite3_close(db);
+    close(s);
+    return 0;
+}
+
