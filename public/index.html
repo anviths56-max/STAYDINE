@@ -1557,8 +1557,8 @@
       if (!state.selectedTable) return;
       const t = state.selectedTable;
       if (t.seats < state.guests) { pushToast('Choose a larger table', `This table seats ${t.seats}; your party has ${state.guests} guests.`); return; }
-      try { const r = await fetch('https://staydine-backend.onrender.com/api/tables', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({zone:state.zone,tableLabel:t.label,slot:state.slot,guestCount:state.guests})}); if(!r.ok) throw new Error('save failed'); }
-      catch(e) { pushToast('Server unavailable','Start the C backend to save table reservations.'); return; }
+      try { const r = await fetch('https://staydine-backend.onrender.com/api/tables', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({zone:state.zone,tableLabel:t.label,slot:state.slot,guestCount:state.guests})}); const result = await r.json(); if(!r.ok) throw new Error(result.error || 'Could not reserve this table.'); }
+      catch(e) { pushToast('Reservation not completed',e.message || 'Please try again.'); return; }
       state.cart.push({ uid: 'tb-' + Date.now(), type: 'table', name: `Table Hold: ${state.zone} ${t.label}`, meta: `${t.seats} seats · ${state.slot}`, price: 250, qty: 1 });
       syncCart();
       const pw = document.getElementById('tablePulseWrap'), chk = document.getElementById('tableCheckSvg');
