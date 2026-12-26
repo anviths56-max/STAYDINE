@@ -562,6 +562,49 @@
 .account-tab{padding:10px;border-radius:9px;font-size:12px;font-weight:800;color:var(--ink-2)}.account-tab.active{background:var(--surface);color:var(--teal);box-shadow:0 2px 8px rgba(0,0,0,.08)}
 .account-field{display:block;width:100%;height:48px;padding:0 14px;border:1px solid var(--border);border-radius:12px;background:var(--surface-soft);color:var(--ink);outline:none;font:inherit;font-size:13px;margin:7px 0 15px}.account-field:focus{border-color:var(--teal);box-shadow:0 0 0 3px rgba(15,76,92,.13)}
 .account-submit{width:100%;height:48px;border-radius:12px;background:var(--teal);color:white;font-size:13px;font-weight:800;margin-top:5px}.account-submit:disabled{opacity:.6;cursor:wait}.account-message{min-height:20px;font-size:12px;margin-top:12px;color:var(--danger)}
+
+    /* Smooth interaction polish */
+    :root { --motion-ease: cubic-bezier(.22,1,.36,1); }
+    html { scroll-behavior: smooth; scroll-padding-top: 84px; }
+    body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+    button, a, input, select, textarea {
+      -webkit-tap-highlight-color: transparent;
+    }
+    button, a, .card, .restaurant-card, .hotel-card, .zone-btn {
+      transition-timing-function: var(--motion-ease);
+    }
+    button:not(:disabled) { transition: transform .22s var(--motion-ease), box-shadow .25s ease, background-color .25s ease, color .2s ease; }
+    button:not(:disabled):active { transform: scale(.975); }
+    a { transition: color .2s ease, opacity .2s ease; }
+    input, select, textarea {
+      transition: border-color .22s ease, box-shadow .22s ease, background-color .22s ease;
+    }
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      box-shadow: 0 0 0 4px rgba(15, 92, 105, .11);
+    }
+    :focus-visible { outline: 2px solid var(--teal, #12606a); outline-offset: 3px; }
+    .account-modal, .modal-overlay, .modal-backdrop {
+      animation: staydineFadeIn .24s ease both;
+    }
+    .account-modal > *, .modal-content {
+      animation: staydineRiseIn .38s var(--motion-ease) both;
+    }
+    @keyframes staydineFadeIn { from { opacity: 0; } to { opacity: 1; } }
+    @keyframes staydineRiseIn { from { opacity: 0; transform: translateY(12px) scale(.99); } to { opacity: 1; transform: translateY(0) scale(1); } }
+    @media (hover:hover) {
+      .card:hover, .restaurant-card:hover, .hotel-card:hover {
+        transform: translateY(-3px);
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        scroll-behavior: auto !important;
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: .01ms !important;
+      }
+    }
   </style>
 </head>
 <body id="appBody">
