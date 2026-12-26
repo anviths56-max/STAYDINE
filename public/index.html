@@ -646,9 +646,9 @@
           <!-- Left Column -->
           <div class="hero-left">
             <div>
-              <div class="hero-badge"><span class="dot-pulse"></span> Coastal Luxury Stays · 3D Dining · Live Tables</div>
+              <div class="hero-badge"><span class="dot-pulse"></span> Coastal Stays · Dining · Table Reservations</div>
               <h1 class="hero-title">Stay by the Tide.<br /><span>Dine in Three Dimensions.</span></h1>
-              <p class="hero-sub">Discover 6 coastal & heritage resorts, flip through our 3D hardcover restaurant menu, and reserve sunset dining tables with instant 12% GST billing.</p>
+              <p class="hero-sub">Compare coastal stays, explore the restaurant menu, and choose a dining table. Review your booking total and applicable taxes before confirming.</p>
             </div>
 
             <!-- PROMINENT LIQUID GLASS SEARCH & BOOKING BAR -->
@@ -660,7 +660,7 @@
                 </div>
                 <div>
                   <label class="field-label" for="heroGuests"><span>Guests</span></label>
-                  <select id="heroGuests" class="field-input" onchange="state.guests=parseInt(this.value,10);markTool(19)">
+                  <select id="heroGuests" class="field-input" onchange="state.guests=parseInt(this.value,10);state.selectedTable=null;renderFloor();markTool(19);saveAccountData()">
                     <option value="1">1 Guest</option>
                     <option value="2" selected>2 Guests</option>
                     <option value="3">3 Guests</option>
@@ -685,6 +685,7 @@
                   <input id="priceSlider" class="price-slider" type="range" min="1500" max="7000" step="100" value="7000" oninput="handlePriceFilter(this.value)" />
                 </div>
               </div>
+              <p id="dateError" role="alert" style="display:none;color:var(--danger);font-size:11px;margin-top:6px;"></p>
 
               <div class="search-row-bot">
                 <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
@@ -699,7 +700,7 @@
             <div class="stat-pills">
               <span class="stat-pill">6 Coastal Resorts</span>
               <span class="stat-pill">12 Gourmet Dishes</span>
-              <span class="stat-pill">12% GST Auto-Calc</span>
+              <span class="stat-pill">Clear bill breakdown</span>
               <span class="stat-pill" id="heroToolPill">Live 0/20 UI Tools</span>
             </div>
           </div>
@@ -860,7 +861,7 @@
           <div>
             <div class="section-eyebrow">03 · Live Seat Architecture</div>
             <h2 class="section-title mask-reveal">Interactive Dining Floor Plan</h2>
-            <p class="section-desc">Explore each ambiance zone with real photography, pick an open table, and confirm your hold.</p>
+            <p class="section-desc">Choose your preferred dining area, party size and time. Table requests are saved when you confirm.</p>
           </div>
           <div class="zone-tabs">
             <button class="zone-btn active" data-zone="Window" onclick="setZone('Window')">Window</button>
@@ -895,7 +896,7 @@
               </div>
               <div>
                 <div id="selectedTableText" style="font-weight:700;font-size:14px;">Select an available table above</div>
-                <div class="muted" style="font-size:12px;">₹250 priority refundable cover hold applied to bill</div>
+                <div class="muted" style="font-size:12px;">₹250 table hold is added to your cart for review before checkout.</div>
               </div>
             </div>
             <button id="confirmTableBtn" class="btn btn-emerald" disabled onclick="confirmTableHold()">Reserve Table</button>
@@ -1184,6 +1185,14 @@
       const ci = document.getElementById('checkInInput'), co = document.getElementById('checkOutInput');
       if (ci && data.checkIn) ci.value = data.checkIn;
       if (co && data.checkOut) co.value = data.checkOut;
+      const search = document.getElementById('heroSearchInput'), guests = document.getElementById('heroGuests'), price = document.getElementById('priceSlider');
+      if (search) search.value = state.search;
+      if (guests) guests.value = String(state.guests);
+      if (price) { price.value = String(state.maxPrice); document.getElementById('priceSliderLabel').textContent = '₹' + state.maxPrice.toLocaleString('en-IN'); }
+      document.querySelectorAll('.city-pill-btn').forEach(b => b.classList.toggle('active', b.dataset.city === state.city));
+      handleDateChange();
+      updateCityPill();
+      renderFloor();
       syncCart();
       pushToast('Your plans are back', 'Saved cart and booking preferences restored.');
     }
@@ -1245,24 +1254,45 @@
     }
 
     /* 9. SEARCH & DATES */
+    function dateInputValue(date) {
+      const y = date.getFullYear(), m = String(date.getMonth() + 1).padStart(2, '0'), d = String(date.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
     function initDates() {
-      const d1 = new Date(); d1.setDate(d1.getDate() + 1);
+      const today = new Date(); today.setHours(0,0,0,0);
+      const d1 = new Date(today); d1.setDate(d1.getDate() + 1);
       const d2 = new Date(d1); d2.setDate(d2.getDate() + 2);
-      const fmt = d => d.toISOString().split('T')[0];
-      document.getElementById('checkInInput').value = fmt(d1);
-      document.getElementById('checkOutInput').value = fmt(d2);
+      const ci = document.getElementById('checkInInput'), co = document.getElementById('checkOutInput');
+      ci.min = dateInputValue(d1); co.min = dateInputValue(d2);
+      ci.value = dateInputValue(d1); co.value = dateInputValue(d2);
       state.nights = 2;
     }
     function handleDateChange() {
-      const a = new Date(document.getElementById('checkInInput').value);
-      const b = new Date(document.getElementById('checkOutInput').value);
-      state.nights = Math.max(1, Math.round((b - a) / 86400000) || 1);
+      const ci = document.getElementById('checkInInput'), co = document.getElementById('checkOutInput');
+      const err = document.getElementById('dateError');
+      const start = ci.value ? new Date(ci.value + 'T00:00:00') : null;
+      const end = co.value ? new Date(co.value + 'T00:00:00') : null;
+      const today = new Date(); today.setHours(0,0,0,0);
+      ci.min = dateInputValue(new Date(today.getTime() + 86400000));
+      if (!start || !end || start <= today || end <= start) {
+        state.nights = 0;
+        err.textContent = !start || !end ? 'Choose both check-in and check-out dates.' : start <= today ? 'Check-in must be at least tomorrow.' : 'Check-out must be after check-in.';
+        err.style.display = 'block';
+        document.getElementById('heroNightsText').textContent = '—';
+        return false;
+      }
+      const nextMin = new Date(start); nextMin.setDate(nextMin.getDate() + 1);
+      co.min = dateInputValue(nextMin);
+      state.nights = Math.round((end - start) / 86400000);
       document.getElementById('heroNightsText').textContent = state.nights;
+      err.style.display = 'none';
       renderCarousel();
+      saveAccountData();
+      return true;
     }
     function handleGlobalSearch(val) { state.search = val.trim().toLowerCase(); state.activeSlide = 0; markTool(20); flashShimmer(); renderCarousel(); }
     function handlePriceFilter(val) { state.maxPrice = parseInt(val, 10); document.getElementById('priceSliderLabel').textContent = '₹' + state.maxPrice.toLocaleString('en-IN'); state.activeSlide = 0; renderCarousel(); }
-    function jumpToStays() { markTool(18); document.getElementById('stays').scrollIntoView({ behavior: 'smooth' }); flashShimmer(); }
+    function jumpToStays() { if (!handleDateChange()) { document.getElementById('checkInInput').focus(); return; } markTool(18); document.getElementById('stays').scrollIntoView({ behavior: 'smooth' }); flashShimmer(); }
     function flashShimmer() { const s = document.getElementById('staysShimmer'); s.classList.add('show'); setTimeout(() => s.classList.remove('show'), 220); }
 
     /* 10. HERO FEATURED SHOWCASE */
@@ -1496,7 +1526,7 @@
     }
 
     /* 14. INTERACTIVE DINING FLOOR PLAN */
-    function setZone(z) { state.zone = z; state.selectedTable = null; renderFloor(); }
+    function setZone(z) { state.zone = z; state.selectedTable = null; renderFloor(); saveAccountData(); }
     function renderFloor() {
       document.querySelectorAll('.zone-btn').forEach(b => b.classList.toggle('active', b.dataset.zone === state.zone));
       const meta = ZONE_META[state.zone];
@@ -1508,13 +1538,15 @@
 
       document.getElementById('floorGrid').innerHTML = (ZONES[state.zone] || []).map(t => {
         const sel = state.selectedTable && state.selectedTable.id === t.id;
-        return `<button class="table-node ${sel ? 'selected' : ''}" ${t.occ ? 'disabled' : ''} onclick="pickTable('${t.id}')">
+        const tooSmall = t.seats < state.guests;
+        const unavailable = t.occ || tooSmall;
+        return `<button class="table-node ${sel ? 'selected' : ''}" ${unavailable ? 'disabled' : ''} aria-label="${t.label}, ${t.seats} seats, ${t.occ ? 'reserved' : tooSmall ? 'too small for party' : sel ? 'selected' : 'available'}" onclick="pickTable('${t.id}')">
           <div style="display:flex;justify-content:space-between;align-items:center;"><strong class="font-display" style="font-size:20px;">${t.label}</strong><span class="font-mono muted" style="font-size:11px;">${t.seats} seats</span></div>
-          <div style="font-size:11px;margin-top:8px;font-weight:700;color:${t.occ ? 'var(--ink-muted)' : sel ? 'var(--amber)' : 'var(--emerald)'};">${t.occ ? 'Reserved' : sel ? 'Selected ●' : 'Available'}</div>
+          <div style="font-size:11px;margin-top:8px;font-weight:700;color:${unavailable ? 'var(--ink-muted)' : sel ? 'var(--amber)' : 'var(--emerald)'};">${t.occ ? 'Reserved' : tooSmall ? 'Too small' : sel ? 'Selected ●' : 'Available'}</div>
         </button>`;
       }).join('');
       document.getElementById('slotRow').innerHTML = TIME_SLOTS.map(s =>
-        `<button class="slot-pill ${state.slot === s ? 'active' : ''}" onclick="state.slot='${s}';renderFloor()">${s}</button>`
+        `<button class="slot-pill ${state.slot === s ? 'active' : ''}" onclick="state.slot='${s}';renderFloor();saveAccountData()">${s}</button>`
       ).join('');
       const txt = document.getElementById('selectedTableText'), btn = document.getElementById('confirmTableBtn');
       if (state.selectedTable) { txt.textContent = `${state.zone} · ${state.selectedTable.label} (${state.selectedTable.seats} seats) at ${state.slot}`; btn.disabled = false; }
@@ -1524,7 +1556,8 @@
     async function confirmTableHold() {
       if (!state.selectedTable) return;
       const t = state.selectedTable;
-      try { const r = await fetch('https://staydine-backend.onrender.com/api/tables', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({zone:state.zone,tableLabel:t.label,slot:state.slot,guestCount:t.seats})}); if(!r.ok) throw new Error('save failed'); }
+      if (t.seats < state.guests) { pushToast('Choose a larger table', `This table seats ${t.seats}; your party has ${state.guests} guests.`); return; }
+      try { const r = await fetch('https://staydine-backend.onrender.com/api/tables', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({zone:state.zone,tableLabel:t.label,slot:state.slot,guestCount:state.guests})}); if(!r.ok) throw new Error('save failed'); }
       catch(e) { pushToast('Server unavailable','Start the C backend to save table reservations.'); return; }
       state.cart.push({ uid: 'tb-' + Date.now(), type: 'table', name: `Table Hold: ${state.zone} ${t.label}`, meta: `${t.seats} seats · ${state.slot}`, price: 250, qty: 1 });
       syncCart();
@@ -1539,6 +1572,7 @@
     function applyPromo(raw) {
       const code = (raw || '').trim().toUpperCase();
       document.getElementById('couponInput').value = code;
+      if (code === 'FIRST300' && state.cart.reduce((s, i) => s + i.price * i.qty, 0) < 500) { state.coupon = null; pushToast('Minimum order not reached', 'FIRST300 requires a cart subtotal of at least ₹500.'); syncCart(); return; }
       if (code === 'STAY20' || code === 'FIRST300') {
         state.coupon = code; pushToast(`Coupon ${code} Applied`, code === 'STAY20' ? '20% discount active' : '₹300 off active'); syncCart();
       } else { state.coupon = null; pushToast('Invalid Coupon', 'Use STAY20 or FIRST300'); syncCart(); }
