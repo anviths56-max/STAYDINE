@@ -553,6 +553,15 @@
 
     footer { margin-top: 64px; padding: 28px 0 42px; border-top: 1px solid var(--border); font-size: 12px; color: var(--ink-muted); }
     .footer-inner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; }
+
+/* ACCOUNT LOGIN MODAL */
+.account-overlay{position:fixed;inset:0;z-index:120;display:none;align-items:center;justify-content:center;padding:20px;background:rgba(5,18,25,.62);backdrop-filter:blur(10px)}
+.account-overlay.open{display:flex}.account-panel{width:min(100%,440px);padding:30px;border-radius:26px;background:var(--surface);border:1px solid var(--border);box-shadow:0 28px 90px rgba(0,0,0,.3);position:relative;color:var(--ink)}
+.account-close{position:absolute;right:18px;top:16px;width:34px;height:34px;border-radius:50%;background:var(--surface-soft);font-size:20px;color:var(--ink)}
+.account-tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:5px;border-radius:13px;background:var(--surface-soft);margin:22px 0}
+.account-tab{padding:10px;border-radius:9px;font-size:12px;font-weight:800;color:var(--ink-2)}.account-tab.active{background:var(--surface);color:var(--teal);box-shadow:0 2px 8px rgba(0,0,0,.08)}
+.account-field{display:block;width:100%;height:48px;padding:0 14px;border:1px solid var(--border);border-radius:12px;background:var(--surface-soft);color:var(--ink);outline:none;font:inherit;font-size:13px;margin:7px 0 15px}.account-field:focus{border-color:var(--teal);box-shadow:0 0 0 3px rgba(15,76,92,.13)}
+.account-submit{width:100%;height:48px;border-radius:12px;background:var(--teal);color:white;font-size:13px;font-weight:800;margin-top:5px}.account-submit:disabled{opacity:.6;cursor:wait}.account-message{min-height:20px;font-size:12px;margin-top:12px;color:var(--danger)}
   </style>
 </head>
 <body id="appBody">
@@ -1545,18 +1554,67 @@
     function closeConfirm() { document.getElementById('confirmBackdrop').classList.remove('open'); }
     function resetDemo() { state.cart = []; state.coupon = null; syncCart(); closeConfirm(); pushToast('Ready', 'Start a fresh StayDine booking'); }
 
-    /* ACCOUNT: C backend registration/login. Demo uses browser prompts for compact integration. */
-    async function accountAction() {
-      const current = localStorage.getItem('staydine_email');
-      if (current) { if(confirm('Logged in as '+current+'. Log out?')) { localStorage.removeItem('staydine_email'); document.getElementById('accountBtn').textContent='Login'; pushToast('Logged out','Your local session was cleared.'); } return; }
-      const mode = prompt('Type LOGIN or REGISTER'); if (!mode) return;
-      const email = prompt('Email address'); if (!email) return;
-      const password = prompt('Password (minimum 6 characters)'); if (!password) return;
-      let payload = {email,password}, endpoint='https://staydine-backend.onrender.com/api/login';
-      if(mode.trim().toUpperCase()==='REGISTER') { const name=prompt('Your name'); if(!name)return; payload.name=name; endpoint='https://staydine-backend.onrender.com/api/register'; }
-      try { const r=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)}); const data=await r.json(); if(!r.ok)throw new Error(data.error||'Request failed');
-        if(endpoint==='https://staydine-backend.onrender.com/api/login'){localStorage.setItem('staydine_email',email);document.getElementById('accountBtn').textContent='Account';pushToast('Welcome back',data.name||email);} else pushToast('Account created','Now choose Login to sign in.');
-      } catch(e){pushToast('Account error',e.message);}
+    /* ACCOUNT: polished login/register modal connected to the C backend. */
+    let accountMode = 'login';
+    function accountAction() {
+      if (localStorage.getItem('staydine_email')) {
+        if (confirm('Logged in as ' + localStorage.getItem('staydine_email') + '. Log out?')) {
+          localStorage.removeItem('staydine_email');
+          document.getElementById('accountBtn').textContent = 'Login';
+          pushToast('Logged out', 'Your local session was cleared.');
+        }
+        return;
+      }
+      setAccountMode('login');
+      document.getElementById('accountOverlay').classList.add('open');
+      document.getElementById('accountEmail').focus();
+    }
+    function closeAccount() { document.getElementById('accountOverlay').classList.remove('open'); }
+    function setAccountMode(mode) {
+      accountMode = mode;
+      document.getElementById('accountLoginTab').classList.toggle('active', mode === 'login');
+      document.getElementById('accountRegisterTab').classList.toggle('active', mode === 'register');
+      document.getElementById('accountNameWrap').style.display = mode === 'register' ? 'block' : 'none';
+      document.getElementById('accountTitle').textContent = mode === 'login' ? 'Welcome back' : 'Create your account';
+      document.getElementById('accountSubtitle').textContent = mode === 'login' ? 'Sign in to continue your StayDine experience.' : 'Join StayDine to save your dining plans and bookings.';
+      document.getElementById('accountSubmit').textContent = mode === 'login' ? 'Sign in' : 'Create account';
+      document.getElementById('accountMessage').textContent = '';
+    }
+    async function submitAccount(event) {
+      event.preventDefault();
+      const email = document.getElementById('accountEmail').value.trim();
+      const password = document.getElementById('accountPassword').value;
+      const name = document.getElementById('accountName').value.trim();
+      if (accountMode === 'register' && !name) { document.getElementById('accountMessage').textContent = 'Please enter your name.'; return; }
+      const button = document.getElementById('accountSubmit');
+      button.disabled = true; button.textContent = 'Please wait…';
+      document.getElementById('accountMessage').textContent = '';
+      try {
+        const endpoint = 'https://staydine-backend.onrender.com/api/' + (accountMode === 'login' ? 'login' : 'register');
+        const payload = { email, password };
+        if (accountMode === 'register') payload.name = name;
+        const response = await fetch(endpoint, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload) });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'Unable to complete request.');
+        if (accountMode === 'login') {
+          localStorage.setItem('staydine_email', email);
+          document.getElementById('accountBtn').textContent = 'Account';
+          closeAccount();
+          pushToast('Welcome back', data.name || email);
+        } else {
+          setAccountMode('login');
+          document.getElementById('accountEmail').value = email;
+          document.getElementById('accountPassword').value = '';
+          document.getElementById('accountMessage').style.color = 'var(--emerald)';
+          document.getElementById('accountMessage').textContent = 'Account created. Sign in to continue.';
+        }
+      } catch (error) {
+        document.getElementById('accountMessage').style.color = 'var(--danger)';
+        document.getElementById('accountMessage').textContent = error.message || 'Connection failed. Please try again.';
+      } finally {
+        button.disabled = false;
+        button.textContent = accountMode === 'login' ? 'Sign in' : 'Create account';
+      }
     }
 
     /* 16. SUNSET SCROLL (#17) */
@@ -1637,5 +1695,24 @@
       setTimeout(() => pushToast('Welcome to StayDine', 'Real coastal photography & all 20 UI Tools active'), 500);
     });
   </script>
+
+  <div id="accountOverlay" class="account-overlay" onclick="if(event.target===this)closeAccount()">
+    <section class="account-panel" role="dialog" aria-modal="true" aria-labelledby="accountTitle">
+      <button class="account-close" type="button" aria-label="Close" onclick="closeAccount()">×</button>
+      <div class="brand" style="margin-bottom:22px"><span class="brand-icon">S</span><span class="font-display">StayDine</span></div>
+      <div class="section-eyebrow">YOUR COASTAL EXPERIENCE</div>
+      <h2 id="accountTitle" class="font-display" style="font-size:30px;margin-top:5px">Welcome back</h2>
+      <p id="accountSubtitle" class="muted" style="font-size:12px;margin-top:5px">Sign in to continue your StayDine experience.</p>
+      <div class="account-tabs"><button id="accountLoginTab" type="button" class="account-tab active" onclick="setAccountMode('login')">Sign in</button><button id="accountRegisterTab" type="button" class="account-tab" onclick="setAccountMode('register')">Create account</button></div>
+      <form onsubmit="submitAccount(event)">
+        <div id="accountNameWrap" style="display:none"><label class="field-label" for="accountName">Full name</label><input id="accountName" class="account-field" autocomplete="name" placeholder="Your name"/></div>
+        <label class="field-label" for="accountEmail">Email address</label><input id="accountEmail" class="account-field" type="email" autocomplete="email" required placeholder="you@example.com"/>
+        <label class="field-label" for="accountPassword">Password</label><input id="accountPassword" class="account-field" type="password" minlength="6" autocomplete="current-password" required placeholder="At least 6 characters"/>
+        <button id="accountSubmit" class="account-submit" type="submit">Sign in</button>
+        <p id="accountMessage" class="account-message" role="status"></p>
+      </form>
+      <p class="muted" style="font-size:10px;text-align:center;margin-top:8px">Your account details are sent securely to the StayDine backend.</p>
+    </section>
+  </div>
 </body>
 </html>
