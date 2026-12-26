@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>StayDine — Coastal Luxury Stays, 3D Dining & Live Tables</title>
+  <title>StayDine — Coastal Stays, Dining & Table Reservations</title>
   <!-- Google Fonts: Fraunces (Display Serif) + Plus Jakarta Sans (Clean UI Sans) -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -859,7 +859,7 @@
       <div class="container">
         <div class="section-head">
           <div>
-            <div class="section-eyebrow">03 · Live Seat Architecture</div>
+            <div class="section-eyebrow">03 · Choose Your Dining Table</div>
             <h2 class="section-title mask-reveal">Interactive Dining Floor Plan</h2>
             <p class="section-desc">Choose your preferred dining area, party size and time. Table requests are saved when you confirm.</p>
           </div>
@@ -1643,7 +1643,7 @@
       let saved;
       try {
         saved = await fetch('https://staydine-backend.onrender.com/api/bookings', { method: 'POST', headers: {'Content-Type':'application/json'},
-          body: JSON.stringify({ userEmail: localStorage.getItem('staydine_email') || '', items: state.cart, subtotal: sub, discount: disc, gst, grandTotal: grand, coupon: state.coupon }) });
+          body: JSON.stringify({ userEmail: localStorage.getItem('staydine_email') || '', items: state.cart, subtotal: sub, discount: disc, gst, grandTotal: grand, coupon: state.coupon, checkIn: document.getElementById('checkInInput').value, checkOut: document.getElementById('checkOutInput').value, guests: state.guests }) });
         const result = await saved.json();
         if (!saved.ok) throw new Error(result.error || 'Booking could not be saved');
         document.getElementById('confirmRefId').textContent = result.reference;
@@ -1800,7 +1800,7 @@
       handleSunset();
 
       setInterval(() => { state.heroFeatIdx = (state.heroFeatIdx + 1) % 4; renderHeroFeatured(); }, 5000);
-      setTimeout(() => pushToast('Welcome to StayDine', 'Real coastal photography & all 20 UI Tools active'), 500);
+      setTimeout(() => pushToast('Welcome to StayDine', 'Explore stays, dining and table reservations.'), 500);
     });
   </script>
 
