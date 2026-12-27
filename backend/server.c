@@ -77,12 +77,12 @@ static void handle_api(int fd,const char *method,const char *path,const char *bo
   }
   if((!strcmp(path,"/api/hotel-room-requests")||!strcmp(path,"/api/hotel-food-orders"))&&!strcmp(method,"POST")){
     char hotel[180],address[300]="",customer[128],customerEmail[180],phone[64],ref[64],out[320];
-    if(!get_string(body,"hotelName",hotel,sizeof(hotel))||!get_string(body,"customerName",customer,sizeof(customer))||!get_string(body,"customerEmail",customerEmail,sizeof(customerEmail))||!get_string(body,"customerPhone",phone,sizeof(phone))){json(fd,400,"{\\"error\\":\\"Hotel, customer name, email and phone are required\\"}");return;}
+    if(!get_string(body,"hotelName",hotel,sizeof(hotel))||!get_string(body,"customerName",customer,sizeof(customer))||!get_string(body,"customerEmail",customerEmail,sizeof(customerEmail))||!get_string(body,"customerPhone",phone,sizeof(phone))){json(fd,400,"{\"error\":\"Hotel, customer name, email and phone are required\"}");return;}
     get_string(body,"hotelAddress",address,sizeof(address));
     if(!strcmp(path,"/api/hotel-room-requests")){
-      char ci[32],co[32];if(!get_string(body,"checkIn",ci,sizeof(ci))||!get_string(body,"checkOut",co,sizeof(co))||get_number(body,"guests")<1){json(fd,400,"{\\"error\\":\\"Check-in, check-out and guest count are required\\"}");return;}
+      char ci[32],co[32];if(!get_string(body,"checkIn",ci,sizeof(ci))||!get_string(body,"checkOut",co,sizeof(co))||get_number(body,"guests")<1){json(fd,400,"{\"error\":\"Check-in, check-out and guest count are required\"}");return;}
     } else {
-      char items[1200];if(!get_string(body,"items",items,sizeof(items))){json(fd,400,"{\\"error\\":\\"Please describe the food items you want to order\\"}");return;}
+      char items[1200];if(!get_string(body,"items",items,sizeof(items))){json(fd,400,"{\"error\":\"Please describe the food items you want to order\"}");return;}
     }
     make_ref(ref,sizeof(ref));
     const char *v[]={ref,hotel,address,customer,customerEmail,phone,body};
@@ -90,7 +90,7 @@ static void handle_api(int fd,const char *method,const char *path,const char *bo
       ? "INSERT INTO public.hotel_room_requests(reference,hotel_name,hotel_address,customer_name,customer_email,customer_phone,request_json) VALUES($1,$2,$3,$4,$5,$6,$7)"
       : "INSERT INTO public.hotel_food_orders(reference,hotel_name,hotel_address,customer_name,customer_email,customer_phone,order_json) VALUES($1,$2,$3,$4,$5,$6,$7)";
     PGresult *r=PQexecParams(db,sql,7,NULL,v,NULL,NULL,0);
-    if(!db_ok(r)){if(r)PQclear(r);json(fd,500,"{\\"error\\":\\"Could not save your request\\"}");return;}
+    if(!db_ok(r)){if(r)PQclear(r);json(fd,500,"{\"error\":\"Could not save your request\"}");return;}
     PQclear(r);snprintf(out,sizeof(out),"{\"ok\":true,\"reference\":\"%s\",\"status\":\"pending\"}",ref);json(fd,201,out);return;
   }
   if(!strcmp(path,"/api/bookings")&&!strcmp(method,"POST")){
