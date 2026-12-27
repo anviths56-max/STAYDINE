@@ -91,7 +91,7 @@ static void handle_api(int fd,const char *method,const char *path,const char *bo
       : "INSERT INTO public.hotel_food_orders(reference,hotel_name,hotel_address,customer_name,customer_email,customer_phone,order_json) VALUES($1,$2,$3,$4,$5,$6,$7)";
     PGresult *r=PQexecParams(db,sql,7,NULL,v,NULL,NULL,0);
     if(!db_ok(r)){if(r)PQclear(r);json(fd,500,"{\\"error\\":\\"Could not save your request\\"}");return;}
-    PQclear(r);snprintf(out,sizeof(out),"{\\"ok\\":true,\\"reference\\":\\"%s\\",\\"status\\":\\"pending\\"}",ref);json(fd,201,out);return;
+    PQclear(r);snprintf(out,sizeof(out),"{\"ok\":true,\"reference\":\"%s\",\"status\":\"pending\"}",ref);json(fd,201,out);return;
   }
   if(!strcmp(path,"/api/bookings")&&!strcmp(method,"POST")){
     char user[180]="",ref[64],out[256],total[64];get_string(body,"userEmail",user,sizeof(user));
