@@ -1376,9 +1376,35 @@
       status.textContent = 'Searching OpenStreetMap for nearby hotels…';
       results.innerHTML = '<div class="nearby-hotel muted">Searching nearby properties…</div>';
       const query = '[out:json][timeout:25];(node["tourism"~"hotel|guest_house|motel|hostel"](around:' + radius + ',' + center.lat + ',' + center.lon + ');way["tourism"~"hotel|guest_house|motel|hostel"](around:' + radius + ',' + center.lat + ',' + center.lon + ');relation["tourism"~"hotel|guest_house|motel|hostel"](around:' + radius + ',' + center.lat + ',' + center.lon + '););out center tags;';
-      const response = await fetch('https://overpass-api.de/api/interpreter', {method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8'},body:'data='+encodeURIComponent(query)});
-      if (!response.ok) throw new Error('Hotel search service is busy. Please try again shortly.');
-      const data = await response.json();
+      const overpassServers = [
+        'https://overpass-api.de/api/interpreter',
+        'https://overpass.kumi.systems/api/interpreter',
+        'https://overpass.private.coffee/api/interpreter'
+      ];
+      let data = null;
+      let lastSearchError = null;
+      for (const server of overpassServers) {
+        try {
+          const controller = new AbortController();
+          const timeout = setTimeout(() => controller.abort(), 30000);
+          const response = await fetch(server, {
+            method:'POST',
+            headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8','Accept':'application/json'},
+            body:'data='+encodeURIComponent(query),
+            signal:controller.signal
+          });
+          clearTimeout(timeout);
+          if (!response.ok) throw new Error('Search server returned HTTP ' + response.status);
+          data = await response.json();
+          break;
+        } catch (error) {
+          lastSearchError = error;
+        }
+      }
+      if (!data) {
+        console.error('All OpenStreetMap hotel search servers failed:', lastSearchError);
+        throw new Error('Hotel search is temporarily unavailable. Please try again in a minute, or search a nearby area.');
+      }
       const hotels = (data.elements || []).map(el => {
         const tags = el.tags || {}, point = el.center || el;
         return {id:el.type+'/'+el.id,name:tags.name || tags['name:en'] || 'Unnamed accommodation',type:(tags.tourism || 'accommodation').replace('_',' '),lat:point.lat,lon:point.lon,address:[tags['addr:housenumber'],tags['addr:street'],tags['addr:suburb'],tags['addr:city']].filter(Boolean).join(', '),phone:tags.phone || tags['contact:phone'] || '',website:tags.website || tags['contact:website'] || '',stars:tags.stars || '',distance:nearbyDistance(center.lat,center.lon,point.lat,point.lon)};
